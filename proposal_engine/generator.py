@@ -11,6 +11,7 @@ from jinja2 import BaseLoader, Environment, TemplateNotFound, StrictUndefined, U
 
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
+VAULT_TEMPLATES_DIR = Path.home() / "Obsidian/RhendyVault/03_templates/proposals"
 
 # Jinja2 environment: keep unfilled variables as placeholders instead of blowing up
 _TOLERANT_ENV = Environment(
@@ -31,21 +32,38 @@ _STRICT_ENV = Environment(
 # ---------------------------------------------------------------------------
 
 def list_templates() -> list[dict[str, str]]:
-    """Scan templates/ dir and return list of {name, description}."""
+    """Scan templates/ dir and vault templates dir, return list of {name, description}."""
     results: list[dict[str, str]] = []
+    seen = set()
+
+    # Built-in templates
     for path in sorted(TEMPLATES_DIR.glob("*.j2")):
-        name = path.stem  # e.g. "datathon-proposal.md"
-        # Pull the first non-empty line that starts with <!-- desc:
-        desc = ""
-        for line in path.read_text().splitlines():
-            stripped = line.strip()
-            if stripped.startswith("<!-- desc:"):
-                desc = stripped.removeprefix("<!-- desc:").removesuffix("-->").strip()
-                break
-        if not desc:
-            desc = name.replace("-", " ").replace(".md", "").title() + " template"
-        results.append({"name": name, "description": desc})
+        name = path.stem
+        seen.add(name)
+        desc = _extract_desc(path)
+        results.append({"name": name, "description": desc, "source": "builtin"})
+
+    # Vault templates
+    if VAULT_TEMPLATES_DIR.is_dir():
+        for path in sorted(VAULT_TEMPLATES_DIR.glob("*.j2")):
+            name = path.stem
+            if name not in seen:
+                desc = _extract_desc(path)
+                results.append({"name": name, "description": desc, "source": "vault"})
+
     return results
+
+
+def _extract_desc(path: Path) -> str:
+    desc = ""
+    for line in path.read_text().splitlines():
+        stripped = line.strip()
+        if stripped.startswith("<!-- desc:"):
+            desc = stripped.removeprefix("<!-- desc:").removesuffix("-->").strip()
+            break
+    if not desc:
+        desc = path.stem.replace("-", " ").replace(".md", "").title() + " template"
+    return desc
 
 
 # ---------------------------------------------------------------------------
@@ -63,6 +81,11 @@ def load_template(name: str) -> "jinja2.Template":  # noqa: F821
     candidates = [name, f"{name}.md.j2", f"{name}.j2"]
     for candidate in candidates:
         path = TEMPLATES_DIR / candidate
+        if path.is_file():
+            return _TOLERANT_ENV.from_string(path.read_text())
+    # Try vault templates
+    for candidate in candidates:
+        path = VAULT_TEMPLATES_DIR / candidate
         if path.is_file():
             return _TOLERANT_ENV.from_string(path.read_text())
     raise TemplateNotFound(
