@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 import click
@@ -11,7 +10,7 @@ from rich.console import Console
 from rich.table import Table
 
 from . import __version__
-from .generator import generate, list_templates, load_template, new_proposal, TEMPLATES_DIR, VAULT_TEMPLATES_DIR
+from .generator import list_templates, new_proposal
 from .builder import build
 
 console = Console()
