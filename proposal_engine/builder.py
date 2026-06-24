@@ -154,7 +154,6 @@ def build(input_path: str | Path, output_path: str | Path) -> Path:
         return build_to_docx(input_path, output_path)
     else:
         # Unknown format — just copy
-        import shutil
         output_path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(str(input_path), str(output_path))
         print(f"[warn] Unknown format '{ext}'. File copied to {output_path}")
